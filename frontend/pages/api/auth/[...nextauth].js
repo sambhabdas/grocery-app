@@ -3,6 +3,7 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import axios from 'axios';
 
 export default NextAuth({
+  secret: process.env.NEXTAUTH_SECRET || 'freshharvest-dev-secret',
   providers: [
     CredentialsProvider({
       name: 'Credentials',
@@ -19,6 +20,7 @@ export default NextAuth({
           }
           return null;
         } catch (error) {
+          console.error('Login failed:', error.response?.data?.message || error.message);
           return null;
         }
       },
@@ -42,6 +44,6 @@ export default NextAuth({
     },
   },
   pages: {
-    signIn: '/auth/signin',
+    signIn: '/auth/login',
   },
 }); 

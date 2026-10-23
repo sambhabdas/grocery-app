@@ -1,32 +1,39 @@
 const express = require('express');
 const router = express.Router();
+const { registerUser, loginUser } = require('../utils/userStore');
 
-// Placeholder for user model
-// const User = require('../models/User');
+router.post('/login', async (req, res) => {
+  try {
+    const user = await loginUser(req.body);
+    res.json(user);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message || 'Login failed' });
+  }
+});
 
-// Get all users
+router.post('/', async (req, res) => {
+  try {
+    const user = await registerUser(req.body);
+    res.status(201).json(user);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message || 'Could not create account' });
+  }
+});
+
 router.get('/', (req, res) => {
   res.json({ message: 'Get all users' });
 });
 
-// Get user by ID
 router.get('/:id', (req, res) => {
   res.json({ message: `Get user with ID: ${req.params.id}` });
 });
 
-// Create a new user
-router.post('/', (req, res) => {
-  res.json({ message: 'Create a new user', data: req.body });
-});
-
-// Update a user
 router.put('/:id', (req, res) => {
   res.json({ message: `Update user with ID: ${req.params.id}`, data: req.body });
 });
 
-// Delete a user
 router.delete('/:id', (req, res) => {
   res.json({ message: `Delete user with ID: ${req.params.id}` });
 });
 
-module.exports = router; 
+module.exports = router;

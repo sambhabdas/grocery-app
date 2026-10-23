@@ -65,23 +65,23 @@
   }
 
   .product-card {
-    @apply card overflow-hidden;
+    @apply card flex h-full flex-col overflow-hidden;
   }
 
   .product-card-image {
-    @apply relative w-full pt-[56.25%] overflow-hidden;
+    @apply relative block aspect-[4/3] w-full overflow-hidden bg-[#f4f7f2];
   }
 
   .product-card-image img {
-    @apply absolute inset-0 w-full h-full object-cover transition-transform duration-500;
+    @apply h-full w-full object-cover transition-transform duration-500;
   }
 
   .product-card:hover .product-card-image img {
-    @apply scale-110;
+    @apply scale-105;
   }
 
   .product-card-content {
-    @apply p-4 bg-white;
+    @apply flex flex-1 flex-col bg-white p-4;
   }
 
   .product-card-title {

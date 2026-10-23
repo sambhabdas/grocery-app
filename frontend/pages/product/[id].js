@@ -1,74 +1,142 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
-import axios from 'axios';
+import Link from 'next/link';
+import { getProductById, getRelatedProducts } from '../../data/products';
 import { useCart } from '../../context/CartContext';
+import ProductImage from '../../components/ProductImage';
+import ProductCard from '../../components/ProductCard';
+import QuantityStepper from '../../components/QuantityStepper';
 
 export default function ProductDetail() {
   const router = useRouter();
   const { id } = router.query;
+  const { addToCart, cart } = useCart();
   const [quantity, setQuantity] = useState(1);
-  const [product, setProduct] = useState(null);
-  const { addToCart } = useCart();
+  const [added, setAdded] = useState(false);
 
-  useEffect(() => {
-    const fetchProduct = async () => {
-      if (id) {
-        try {
-          const res = await axios.get(`http://localhost:5000/api/products/${id}`);
-          setProduct(res.data);
-        } catch (error) {
-          console.error('Error fetching product:', error);
-        }
-      }
-    };
-    fetchProduct();
-  }, [id]);
+  const product = router.isReady ? getProductById(id) : null;
+  const inCart = product ? cart.find((item) => item.id === product.id) : null;
+  const related = product ? getRelatedProducts(product) : [];
 
   const handleAddToCart = () => {
+    if (!product) return;
     addToCart(product, quantity);
-    router.push('/cart');
+    setAdded(true);
+    window.setTimeout(() => setAdded(false), 1600);
   };
 
-  if (!product) return <div>Loading...</div>;
-
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background pt-16">
       <Head>
-        <title>{product.name} - FreshHarvest Market</title>
-        <meta name="description" content={product.description} />
+        <title>{product ? `${product.name} - Fresh Harvest` : 'Product - Fresh Harvest'}</title>
+        {product && <meta name="description" content={product.description} />}
       </Head>
 
       <main className="container mx-auto px-4 py-8">
-        <div className="bg-white p-6 rounded shadow-md">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <img src={product.image} alt={product.name} className="w-full rounded" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold mb-2">{product.name}</h1>
-              <p className="text-gray-600 mb-4">{product.description}</p>
-              <p className="text-2xl font-bold mb-4">${product.price}</p>
-              <div className="mb-4">
-                <label className="block text-gray-700 mb-2">Quantity</label>
-                <input
-                  type="number"
-                  min="1"
-                  value={quantity}
-                  onChange={(e) => setQuantity(parseInt(e.target.value))}
-                  className="w-20 p-2 border rounded"
-                />
-              </div>
-              <button
-                onClick={handleAddToCart}
-                className="bg-primary text-white py-2 px-4 rounded hover:bg-secondary transition"
-              >
-                Add to Cart
-              </button>
-            </div>
+        {!router.isReady ? (
+          <div className="flex justify-center py-24">
+            <div className="spinner" />
           </div>
-        </div>
+        ) : !product ? (
+          <div className="card mx-auto max-w-lg px-6 py-14 text-center">
+            <p className="text-4xl" aria-hidden="true">🔍</p>
+            <h1 className="mt-4 text-2xl">Product not found</h1>
+            <p className="mt-2 text-sm text-gray-600">
+              That item is not in the market right now.
+            </p>
+            <Link href="/shop" className="btn-primary mt-6 inline-flex">
+              Back to shop
+            </Link>
+          </div>
+        ) : (
+          <>
+            <nav className="mb-6 text-sm text-gray-500">
+              <Link href="/shop" className="hover:text-primary">Shop</Link>
+              <span className="mx-2">/</span>
+              <Link href={`/shop?category=${product.category}`} className="capitalize hover:text-primary">
+                {product.category}
+              </Link>
+              <span className="mx-2">/</span>
+              <span className="text-text">{product.name}</span>
+            </nav>
+
+            <div className="grid items-start gap-8 md:grid-cols-2">
+              <div className="card overflow-hidden bg-[#f4f7f2]">
+                <div className="relative aspect-[4/3] overflow-hidden">
+                  <ProductImage product={product} priority />
+                  {product.discount > 0 && (
+                    <span className="badge badge-accent absolute right-4 top-4 text-sm">
+                      Save {product.discount}%
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="card p-6 md:p-8">
+                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                  {product.category}
+                </p>
+                <h1 className="mt-2 text-3xl md:text-4xl">{product.name}</h1>
+                <p className="mt-4 text-gray-600">{product.description}</p>
+
+                <div className="mt-6 flex flex-wrap items-end gap-3">
+                  <span className="text-3xl font-bold text-primary">${product.price.toFixed(2)}</span>
+                  <span className="pb-1 text-lg text-gray-400 line-through">
+                    ${product.originalPrice.toFixed(2)}
+                  </span>
+                  <span className="pb-1 text-sm text-gray-500">per {product.unit}</span>
+                </div>
+                <p className="mt-2 text-sm font-medium text-accent">
+                  You save ${(product.originalPrice - product.price).toFixed(2)}
+                </p>
+
+                <dl className="mt-6 grid grid-cols-3 gap-3 text-sm">
+                  <div className="rounded-lg bg-background px-3 py-3">
+                    <dt className="text-gray-500">Sold as</dt>
+                    <dd className="mt-1 font-semibold capitalize">{product.unit}</dd>
+                  </div>
+                  <div className="rounded-lg bg-background px-3 py-3">
+                    <dt className="text-gray-500">Origin</dt>
+                    <dd className="mt-1 font-semibold">{product.origin}</dd>
+                  </div>
+                  <div className="rounded-lg bg-background px-3 py-3">
+                    <dt className="text-gray-500">In stock</dt>
+                    <dd className="mt-1 font-semibold">{product.stock}</dd>
+                  </div>
+                </dl>
+
+                <div className="mt-6 flex flex-wrap items-center gap-4">
+                  <QuantityStepper value={quantity} onChange={setQuantity} max={product.stock} />
+                  <button type="button" onClick={handleAddToCart} className="btn-primary">
+                    {added ? 'Added to cart' : 'Add to Cart'}
+                  </button>
+                  <Link href="/cart" className="text-sm font-semibold text-primary hover:text-secondary">
+                    View cart
+                  </Link>
+                </div>
+
+                {inCart && (
+                  <p className="mt-4 text-sm text-gray-600">
+                    {inCart.quantity} already in your cart
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {related.length > 0 && (
+              <section className="mt-14">
+                <h2 className="gradient-text mb-6 text-2xl">More {product.category}</h2>
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                  {related.map((item) => (
+                    <ProductCard key={item.id} product={item} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
       </main>
     </div>
   );
-} 
+}

@@ -1,91 +1,159 @@
-import { useState } from 'react';
 import Head from 'next/head';
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCart } from '../context/CartContext';
+import ProductImage from '../components/ProductImage';
+import QuantityStepper from '../components/QuantityStepper';
+
+const FREE_DELIVERY_AT = 35;
+const DELIVERY_FEE = 4.99;
 
 export default function Cart() {
   const router = useRouter();
-  const { cart, updateQuantity, removeFromCart, getCartTotal } = useCart();
+  const { cart, ready, updateQuantity, removeFromCart, clearCart, getCartTotal, getCartCount } = useCart();
   const subtotal = getCartTotal();
-  const tax = subtotal * 0.1; // 10% tax
-  const total = subtotal + tax;
+  const delivery = subtotal === 0 || subtotal >= FREE_DELIVERY_AT ? 0 : DELIVERY_FEE;
+  const tax = subtotal * 0.08;
+  const total = subtotal + delivery + tax;
+  const count = getCartCount();
+  const amountToFreeDelivery = Math.max(0, FREE_DELIVERY_AT - subtotal);
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-background pt-16">
       <Head>
-        <title>Cart - FreshHarvest Market</title>
-        <meta name="description" content="Your shopping cart at FreshHarvest Market." />
+        <title>Cart - Fresh Harvest</title>
+        <meta name="description" content="Your shopping cart at Fresh Harvest." />
       </Head>
 
       <main className="container mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold mb-6">Shopping Cart</h1>
-
-        {cart.length === 0 ? (
-          <div className="text-center py-8">
-            <p className="text-gray-600 mb-4">Your cart is empty</p>
-            <button
-              onClick={() => router.push('/shop')}
-              className="bg-primary text-white py-2 px-4 rounded hover:bg-secondary transition"
-            >
-              Continue Shopping
-            </button>
+        {!ready ? (
+          <div className="flex justify-center py-24">
+            <div className="spinner" />
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="md:col-span-2">
-              {cart.map((item) => (
-                <div key={item._id} className="bg-white p-4 rounded shadow mb-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-bold">{item.name}</h3>
-                      <p className="text-gray-600">${item.price}</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <input
-                        type="number"
-                        min="1"
-                        value={item.quantity}
-                        onChange={(e) => updateQuantity(item._id, parseInt(e.target.value))}
-                        className="w-20 p-2 border rounded"
-                      />
-                      <button
-                        onClick={() => removeFromCart(item._id)}
-                        className="text-red-500 hover:text-red-700"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className="bg-white p-4 rounded shadow h-fit">
-              <h2 className="text-xl font-bold mb-4">Order Summary</h2>
-              <div className="space-y-2 mb-4">
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span>${subtotal.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Tax (10%)</span>
-                  <span>${tax.toFixed(2)}</span>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <span>Total</span>
-                  <span>${total.toFixed(2)}</span>
-                </div>
+        ) : cart.length === 0 ? (
+          <div className="flex min-h-[70vh] items-center justify-center">
+            <div className="card w-full max-w-md px-6 py-14 text-center">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-background text-3xl">
+                🛒
               </div>
-              <button
-                onClick={() => router.push('/checkout')}
-                className="w-full bg-primary text-white py-2 px-4 rounded hover:bg-secondary transition"
-              >
-                Proceed to Checkout
+              <h1 className="mt-5 text-2xl">Your cart is empty</h1>
+              <p className="mt-2 text-sm text-gray-600">
+                Add fruit or vegetables from the shop and they will show up here.
+              </p>
+              <button type="button" onClick={() => router.push('/shop')} className="btn-primary mt-6">
+                Continue Shopping
               </button>
             </div>
           </div>
+        ) : (
+          <>
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h1 className="gradient-text text-3xl font-bold">Shopping Cart</h1>
+                <p className="mt-1 text-sm text-gray-600">
+                  {count} {count === 1 ? 'item' : 'items'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={clearCart}
+                className="text-sm font-medium text-gray-500 hover:text-red-600"
+              >
+                Clear cart
+              </button>
+            </div>
+
+            <div className="grid items-start gap-6 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                {cart.map((item) => (
+                  <article key={item.id} className="card flex gap-4 p-4">
+                    <Link
+                      href={`/product/${item.id}`}
+                      className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg bg-[#f4f7f2] sm:h-28 sm:w-28"
+                    >
+                      <ProductImage product={item} />
+                    </Link>
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link href={`/product/${item.id}`} className="font-semibold hover:text-primary">
+                            {item.name}
+                          </Link>
+                          <p className="mt-0.5 text-xs uppercase tracking-wide text-gray-500">
+                            {item.category}
+                            {item.unit ? ` · per ${item.unit}` : ''}
+                          </p>
+                        </div>
+                        <p className="shrink-0 font-semibold text-primary">
+                          ${(item.price * item.quantity).toFixed(2)}
+                        </p>
+                      </div>
+                      <p className="mt-1 text-sm text-gray-500">${Number(item.price).toFixed(2)} each</p>
+                      <div className="mt-auto flex items-center justify-between gap-3 pt-3">
+                        <QuantityStepper
+                          value={item.quantity}
+                          onChange={(next) => updateQuantity(item.id, next)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => removeFromCart(item.id)}
+                          className="text-sm font-medium text-red-600 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <aside className="card h-fit p-5 lg:sticky lg:top-24">
+                <h2 className="text-xl">Order Summary</h2>
+                {amountToFreeDelivery > 0 ? (
+                  <p className="mt-3 rounded-lg bg-background px-3 py-2 text-sm text-text">
+                    Add ${amountToFreeDelivery.toFixed(2)} more for free delivery.
+                  </p>
+                ) : (
+                  <p className="mt-3 rounded-lg bg-background px-3 py-2 text-sm text-text">
+                    You have free delivery.
+                  </p>
+                )}
+                <dl className="mt-4 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <dt className="text-gray-600">Subtotal</dt>
+                    <dd>${subtotal.toFixed(2)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-gray-600">Delivery</dt>
+                    <dd>{delivery === 0 ? 'Free' : `$${delivery.toFixed(2)}`}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-gray-600">Tax (8%)</dt>
+                    <dd>${tax.toFixed(2)}</dd>
+                  </div>
+                  <div className="flex justify-between border-t border-gray-100 pt-3 text-base font-bold">
+                    <dt>Total</dt>
+                    <dd>${total.toFixed(2)}</dd>
+                  </div>
+                </dl>
+                <button
+                  type="button"
+                  onClick={() => router.push('/checkout')}
+                  className="btn-primary mt-5 w-full"
+                >
+                  Proceed to Checkout
+                </button>
+                <Link
+                  href="/shop"
+                  className="mt-3 block text-center text-sm font-medium text-primary hover:text-secondary"
+                >
+                  Continue shopping
+                </Link>
+              </aside>
+            </div>
+          </>
         )}
       </main>
     </div>
   );
-} 
+}

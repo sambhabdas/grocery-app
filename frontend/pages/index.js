@@ -1,7 +1,8 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import Image from 'next/image';
 import { useState, useEffect } from 'react';
+import { getProductById } from '../data/products';
+import ProductCard from '../components/ProductCard';
 
 export default function Home() {
   const [isVisible, setIsVisible] = useState(false);
@@ -10,77 +11,22 @@ export default function Home() {
     setIsVisible(true);
   }, []);
 
-  const weeklyDeals = [
-    {
-      id: 1,
-      name: "Organic Bananas",
-      price: 9.99,
-      originalPrice: 12.99,
-      image: "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=500&h=300&fit=crop",
-      discount: 20,
-      category: "Fruits"
-    },
-    {
-      id: 2,
-      name: "Fresh Strawberries",
-      price: 7.99,
-      originalPrice: 9.99,
-      image: "https://images.unsplash.com/photo-1464965911861-746a04b4bca6?w=500&h=300&fit=crop",
-      discount: 15,
-      category: "Fruits"
-    },
-    {
-      id: 3,
-      name: "Organic Avocados",
-      price: 11.99,
-      originalPrice: 14.99,
-      image: "https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=500&h=300&fit=crop",
-      discount: 25,
-      category: "Vegetables"
-    },
-    {
-      id: 4,
-      name: "Fresh Oranges",
-      price: 6.99,
-      originalPrice: 8.99,
-      image: "https://images.unsplash.com/photo-1547514701-42782101795e?w=500&h=300&fit=crop",
-      discount: 22,
-      category: "Fruits"
-    },
-    {
-      id: 5,
-      name: "Organic Spinach",
-      price: 4.99,
-      originalPrice: 6.99,
-      image: "https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500&h=300&fit=crop",
-      discount: 28,
-      category: "Vegetables"
-    },
-    {
-      id: 6,
-      name: "Fresh Apples",
-      price: 5.99,
-      originalPrice: 7.99,
-      image: "https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?w=500&h=300&fit=crop",
-      discount: 25,
-      category: "Fruits"
-    }
-  ];
+  const weeklyDeals = [1, 2, 7, 3, 8, 4].map((id) => getProductById(id)).filter(Boolean);
 
   const categories = [
-    { name: 'Fruits', icon: '🍎', color: 'bg-red-50' },
-    { name: 'Vegetables', icon: '🥬', color: 'bg-green-50' },
-    { name: 'Dairy', icon: '🥛', color: 'bg-blue-50' },
-    { name: 'Meat', icon: '🥩', color: 'bg-red-100' },
-    { name: 'Beverages', icon: '🥤', color: 'bg-purple-50' },
-    { name: 'Snacks', icon: '🍿', color: 'bg-yellow-50' }
+    { name: 'Fruits', icon: '🍎', color: 'bg-red-50', blurb: 'Snacks, juice, and dessert', href: '/shop?category=fruits', stocked: true },
+    { name: 'Vegetables', icon: '🥬', color: 'bg-green-50', blurb: 'Salads, roasting, and sides', href: '/shop?category=vegetables', stocked: true },
+    { name: 'Dairy', icon: '🥛', color: 'bg-blue-50', blurb: 'Milk, cheese, and yogurt', stocked: false },
+    { name: 'Meat', icon: '🥩', color: 'bg-red-100', blurb: 'Cuts for the week ahead', stocked: false },
+    { name: 'Beverages', icon: '🥤', color: 'bg-purple-50', blurb: 'Juice, tea, and cold drinks', stocked: false },
+    { name: 'Snacks', icon: '🍿', color: 'bg-yellow-50', blurb: 'Quick bites between meals', stocked: false }
   ];
 
   return (
     <div className="min-h-screen bg-gray-50 pt-16">
       <Head>
-        <title>FreshHarvest Market - Online Grocery Shopping</title>
-        <meta name="description" content="FreshHarvest Market - Your one-stop shop for fresh groceries delivered to your doorstep." />
+        <title>Fresh Harvest Market - Online Grocery Shopping</title>
+        <meta name="description" content="Fresh Harvest Market - Your one-stop shop for fresh groceries delivered to your doorstep." />
         <link rel="icon" href="/favicon.ico" />
       </Head>
 
@@ -90,28 +36,31 @@ export default function Home() {
           <div className="absolute inset-0 bg-gradient-to-r from-primary/90 to-secondary/90 z-10" />
           <div className="relative z-20 p-12 text-white">
             <div className="max-w-2xl">
-              <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight gradient-text">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-white/80">
+                Farm to doorstep
+              </p>
+              <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight text-white">
                 Fresh Groceries Delivered to Your Doorstep
               </h1>
-              <p className="text-lg md:text-xl mb-8 text-white/90">
-                Quality you can trust, convenience you deserve. Shop fresh produce, dairy, meat, and more.
+              <p className="text-sm md:text-base mb-6 text-white/90">
+                Start with fruit and vegetables that are in stock today. Pick an aisle, or browse the whole harvest.
               </p>
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap gap-3">
                 <Link 
                   href="/shop"
-                  className="btn-primary glow"
+                  className="btn-primary glow text-sm px-4 py-1.5"
                 >
                   Shop Now
                 </Link>
                 <Link 
                   href="/shop?category=fruits"
-                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow"
+                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow text-sm px-4 py-1.5"
                 >
                   View Fruits
                 </Link>
                 <Link 
                   href="/shop?category=vegetables"
-                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow"
+                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow text-sm px-4 py-1.5"
                 >
                   View Vegetables
                 </Link>
@@ -122,74 +71,92 @@ export default function Home() {
 
         {/* Quick Links */}
         <section className="mb-16">
-          <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center gradient-text">Shop by Category</h2>
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-            {categories.map((category, index) => (
-              <Link 
-                key={category.name} 
-                href={`/shop?category=${category.name.toLowerCase()}`}
-                className={`${category.color} rounded-xl p-6 text-center group hover-card tech-border animate-fadeIn`}
-                style={{ animationDelay: `${index * 100}ms` }}
-              >
-                <div className="text-4xl mb-3 transform group-hover:scale-110 transition-transform duration-300">
-                  {category.icon}
-                </div>
-                <h3 className="font-semibold text-text group-hover:text-primary transition-colors duration-300">
-                  {category.name}
-                </h3>
-              </Link>
-            ))}
+          <div className="mx-auto mb-8 max-w-2xl text-center">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">Browse the market</p>
+            <h2 className="text-2xl md:text-3xl font-bold gradient-text">Shop by Category</h2>
+            <p className="mt-3 text-sm md:text-base text-gray-600">
+              Fruits and vegetables are ready to order. Other aisles stay marked until they are stocked.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            {categories.map((category, index) => {
+              const cardClass = `${category.color} relative rounded-xl px-3.5 py-3 pt-6 text-center group border shadow-sm animate-fadeIn ${
+                category.stocked
+                  ? 'border-primary/15 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-md hover:border-primary/35'
+                  : 'border-dashed border-primary/25'
+              }`;
+              const inner = (
+                <>
+                  <span className={`absolute top-1.5 right-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
+                    category.stocked ? 'bg-primary text-white' : 'bg-white/90 text-primary/70'
+                  }`}>
+                    {category.stocked ? 'In stock' : 'Soon'}
+                  </span>
+                  <div className={`text-[1.7rem] leading-none mb-1.5 transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${category.stocked ? 'group-hover:scale-105' : ''}`}>
+                    {category.icon}
+                  </div>
+                  <h3 className="text-sm font-semibold text-text transition-colors duration-500 ease-out group-hover:text-primary">
+                    {category.name}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-gray-600 leading-snug">{category.blurb}</p>
+                </>
+              );
+
+              if (!category.stocked) {
+                return (
+                  <div
+                    key={category.name}
+                    className={cardClass}
+                    style={{ animationDelay: `${index * 100}ms` }}
+                    aria-disabled="true"
+                  >
+                    {inner}
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={category.name}
+                  href={category.href}
+                  className={cardClass}
+                  style={{ animationDelay: `${index * 100}ms` }}
+                >
+                  {inner}
+                </Link>
+              );
+            })}
           </div>
         </section>
 
         {/* Weekly Deals */}
         <section className="mb-16">
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-2xl md:text-3xl font-bold gradient-text">Weekly Deals</h2>
+          <div className="flex items-end justify-between gap-4 mb-8">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">Limited this week</p>
+              <h2 className="text-2xl md:text-3xl font-bold gradient-text">Weekly Deals</h2>
+              <p className="mt-2 text-sm text-gray-600">Markdowns on produce while it is at its best.</p>
+            </div>
             <Link 
-              href="/shop?deals=true"
-              className="text-primary hover:text-secondary font-medium transition-colors duration-200"
+              href="/shop"
+              className="shrink-0 text-primary hover:text-secondary font-medium transition-colors duration-200"
             >
-              View All Deals →
+              Shop all produce →
             </Link>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {weeklyDeals.map((product) => (
-              <div key={product.id} className="product-card hover-card">
-                <div className="product-card-image">
-                  <Image
-                    src={product.image}
-                    alt={product.name}
-                    fill
-                    className="object-cover"
-                  />
-                  <div className="absolute top-3 right-3">
-                    <span className="badge badge-accent glow">
-                      -{product.discount}%
-                    </span>
-                  </div>
-                </div>
-                <div className="product-card-content">
-                  <span className="text-sm text-gray-500 mb-1 block">{product.category}</span>
-                  <h3 className="product-card-title">{product.name}</h3>
-                  <div className="flex items-center justify-between mt-2">
-                    <div>
-                      <span className="product-card-original-price">${product.originalPrice.toFixed(2)}</span>
-                      <span className="product-card-price ml-2">${product.price.toFixed(2)}</span>
-                    </div>
-                    <button className="btn-primary py-1.5 px-3 text-sm glow">
-                      Add to Cart
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         </section>
 
         {/* Testimonials */}
         <section>
-          <h2 className="text-2xl md:text-3xl font-bold mb-8 text-center gradient-text">What Our Customers Say</h2>
+          <div className="mx-auto mb-8 max-w-2xl text-center">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">From regular shoppers</p>
+            <h2 className="text-2xl md:text-3xl font-bold gradient-text">What Our Customers Say</h2>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[
               {

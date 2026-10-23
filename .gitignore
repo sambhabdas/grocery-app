@@ -10,6 +10,9 @@ yarn-error.log*
 out/
 build/
 
+# local account store (password hashes)
+backend/data/users.json
+
 # environment variables
 .env
 .env.local
