@@ -2,23 +2,29 @@ import { useMemo, useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
-import { products } from '../data/products';
 import ProductCard from '../components/ProductCard';
-
-const filters = [
-  { label: 'All', href: '/shop', value: '' },
-  { label: 'Fruits', href: '/shop?category=fruits', value: 'fruits' },
-  { label: 'Vegetables', href: '/shop?category=vegetables', value: 'vegetables' },
-];
+import { useStore } from '../context/StoreContext';
 
 export default function Shop() {
   const router = useRouter();
+  const { ready, visibleProducts, categories } = useStore();
   const category = typeof router.query.category === 'string' ? router.query.category.toLowerCase() : '';
   const [query, setQuery] = useState('');
+  const openCategories = categories.filter((item) => item.active);
+  const selected = categories.find((item) => item.id === category);
+
+  const filters = [
+    { label: 'All', href: '/shop', value: '' },
+    ...openCategories.map((item) => ({
+      label: item.name,
+      href: `/shop?category=${item.id}`,
+      value: item.id,
+    })),
+  ];
 
   const filteredProducts = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return products.filter((product) => {
+    return visibleProducts.filter((product) => {
       const matchesCategory = !category || product.category === category;
       const matchesQuery =
         !term ||
@@ -26,20 +32,24 @@ export default function Shop() {
         product.description.toLowerCase().includes(term);
       return matchesCategory && matchesQuery;
     });
-  }, [category, query]);
+  }, [category, query, visibleProducts]);
 
-  const title = category
-    ? category.charAt(0).toUpperCase() + category.slice(1)
-    : 'All Products';
+  const title = selected?.name || 'All Products';
 
   return (
     <div className="min-h-screen bg-background pt-16">
       <Head>
-        <title>{title} - Fresh Harvest</title>
+        <title>{`${title} - Fresh Harvest`}</title>
         <meta name="description" content="Shop fresh fruits and vegetables at Fresh Harvest" />
       </Head>
 
       <main className="container mx-auto px-4 py-8">
+        {!ready ? (
+          <div className="flex justify-center py-24">
+            <div className="spinner" />
+          </div>
+        ) : (
+        <>
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="gradient-text mb-2 text-3xl font-bold md:text-4xl">{title}</h1>
@@ -83,8 +93,8 @@ export default function Shop() {
             <p className="text-4xl" aria-hidden="true">🥬</p>
             <h2 className="mt-4 text-xl">No products found</h2>
             <p className="mt-2 text-sm text-gray-600">
-              {category && !['fruits', 'vegetables'].includes(category)
-                ? 'That aisle is not stocked yet. Fruits and vegetables are ready to shop.'
+              {category && !openCategories.some((item) => item.id === category)
+                ? 'That aisle is not open yet.'
                 : 'Try a different search or category.'}
             </p>
             <Link href="/shop" className="btn-primary mt-6 inline-flex">
@@ -97,6 +107,8 @@ export default function Shop() {
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
+        )}
+        </>
         )}
       </main>
     </div>

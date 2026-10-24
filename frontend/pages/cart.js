@@ -2,21 +2,19 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
+import { formatRate, money, quoteOrder } from '../lib/catalog';
 import ProductImage from '../components/ProductImage';
 import QuantityStepper from '../components/QuantityStepper';
-
-const FREE_DELIVERY_AT = 35;
-const DELIVERY_FEE = 4.99;
 
 export default function Cart() {
   const router = useRouter();
   const { cart, ready, updateQuantity, removeFromCart, clearCart, getCartTotal, getCartCount } = useCart();
+  const { ready: storeReady, settings } = useStore();
   const subtotal = getCartTotal();
-  const delivery = subtotal === 0 || subtotal >= FREE_DELIVERY_AT ? 0 : DELIVERY_FEE;
-  const tax = subtotal * 0.08;
-  const total = subtotal + delivery + tax;
+  const priced = quoteOrder(subtotal, settings);
   const count = getCartCount();
-  const amountToFreeDelivery = Math.max(0, FREE_DELIVERY_AT - subtotal);
+  const amountToFreeDelivery = Math.max(0, priced.freeDeliveryAt - subtotal);
 
   return (
     <div className="min-h-screen bg-background pt-16">
@@ -26,7 +24,7 @@ export default function Cart() {
       </Head>
 
       <main className="container mx-auto px-4 py-8">
-        {!ready ? (
+        {!ready || !storeReady ? (
           <div className="flex justify-center py-24">
             <div className="spinner" />
           </div>
@@ -84,11 +82,11 @@ export default function Cart() {
                             {item.unit ? ` · per ${item.unit}` : ''}
                           </p>
                         </div>
-                        <p className="shrink-0 font-semibold text-primary">
-                          ${(item.price * item.quantity).toFixed(2)}
+                          <p className="shrink-0 font-semibold text-primary">
+                          {money(item.price * item.quantity)}
                         </p>
                       </div>
-                      <p className="mt-1 text-sm text-gray-500">${Number(item.price).toFixed(2)} each</p>
+                      <p className="mt-1 text-sm text-gray-500">{money(item.price)} each</p>
                       <div className="mt-auto flex items-center justify-between gap-3 pt-3">
                         <QuantityStepper
                           value={item.quantity}
@@ -111,7 +109,7 @@ export default function Cart() {
                 <h2 className="text-xl">Order Summary</h2>
                 {amountToFreeDelivery > 0 ? (
                   <p className="mt-3 rounded-lg bg-background px-3 py-2 text-sm text-text">
-                    Add ${amountToFreeDelivery.toFixed(2)} more for free delivery.
+                    Add {money(amountToFreeDelivery)} more for free delivery.
                   </p>
                 ) : (
                   <p className="mt-3 rounded-lg bg-background px-3 py-2 text-sm text-text">
@@ -121,19 +119,19 @@ export default function Cart() {
                 <dl className="mt-4 space-y-2 text-sm">
                   <div className="flex justify-between">
                     <dt className="text-gray-600">Subtotal</dt>
-                    <dd>${subtotal.toFixed(2)}</dd>
+                    <dd>{money(priced.subtotal)}</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-gray-600">Delivery</dt>
-                    <dd>{delivery === 0 ? 'Free' : `$${delivery.toFixed(2)}`}</dd>
+                    <dd>{priced.delivery === 0 ? 'Free' : money(priced.delivery)}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-gray-600">Tax (8%)</dt>
-                    <dd>${tax.toFixed(2)}</dd>
+                    <dt className="text-gray-600">Tax ({formatRate(priced.taxRate)}%)</dt>
+                    <dd>{money(priced.tax)}</dd>
                   </div>
                   <div className="flex justify-between border-t border-gray-100 pt-3 text-base font-bold">
                     <dt>Total</dt>
-                    <dd>${total.toFixed(2)}</dd>
+                    <dd>{money(priced.total)}</dd>
                   </div>
                 </dl>
                 <button

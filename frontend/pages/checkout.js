@@ -1,14 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useCart } from '../context/CartContext';
-
-const FREE_DELIVERY_AT = 35;
-const DELIVERY_FEE = 4.99;
+import { useStore } from '../context/StoreContext';
+import { formatRate, money, quoteOrder } from '../lib/catalog';
+import { apiError } from '../lib/storeApi';
 
 export default function Checkout() {
   const { cart, ready, clearCart, getCartTotal } = useCart();
+  const { ready: storeReady, settings, placeOrder } = useStore();
   const [receipt, setReceipt] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [upiId, setUpiId] = useState('');
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -21,23 +26,55 @@ export default function Checkout() {
   });
 
   const subtotal = getCartTotal();
-  const delivery = subtotal === 0 || subtotal >= FREE_DELIVERY_AT ? 0 : DELIVERY_FEE;
-  const tax = subtotal * 0.08;
-  const total = subtotal + delivery + tax;
+  const priced = quoteOrder(subtotal, settings);
+  const methods = Object.entries(settings?.payments || {}).filter(([, method]) => method.enabled);
+
+  useEffect(() => {
+    const enabled = Object.entries(settings?.payments || {}).filter(([, method]) => method.enabled);
+    if (!enabled.some(([id]) => id === paymentMethod) && enabled[0]) {
+      setPaymentMethod(enabled[0][0]);
+    }
+  }, [settings, paymentMethod]);
 
   const handleChange = (event) => {
     setFormData({ ...formData, [event.target.name]: event.target.value });
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-    if (cart.length === 0) return;
-    setReceipt({
-      number: `FH-${Date.now().toString().slice(-6)}`,
-      items: cart.map((item) => ({ ...item })),
-      total,
-    });
-    clearCart();
+    if (cart.length === 0 || submitting) return;
+    const digits = formData.cardNumber.replace(/\D/g, '');
+    if (paymentMethod === 'card' && (digits.length < 12 || digits.length > 19)) {
+      setFormError('Enter a valid card number');
+      return;
+    }
+    if (paymentMethod === 'upi' && !upiId.trim()) {
+      setFormError('Enter a UPI ID');
+      return;
+    }
+    setFormError('');
+    setSubmitting(true);
+    try {
+      const order = await placeOrder({
+        customer: {
+          name: formData.name,
+          email: formData.email,
+          address: formData.address,
+          city: formData.city,
+          zipCode: formData.zipCode,
+        },
+        paymentMethod,
+        last4: paymentMethod === 'card' ? digits.slice(-4) : '',
+        upiId: paymentMethod === 'upi' ? upiId.trim() : '',
+        items: cart.map((item) => ({ id: item.id, quantity: item.quantity, name: item.name })),
+      });
+      setReceipt(order);
+      clearCart();
+    } catch (error) {
+      setFormError(apiError(error, 'Could not place the order'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -48,7 +85,7 @@ export default function Checkout() {
       </Head>
 
       <main className="container mx-auto px-4 py-8">
-        {!ready ? (
+        {!ready || !storeReady ? (
           <div className="flex justify-center py-24">
             <div className="spinner" />
           </div>
@@ -60,9 +97,9 @@ export default function Checkout() {
             <h1 className="mt-5 text-2xl">Order placed</h1>
             <p className="mt-2 text-sm text-gray-600">
               Thanks {formData.name.split(' ')[0] || 'for your order'}. Your order number is{' '}
-              <span className="font-semibold text-text">{receipt.number}</span>.
+              <span className="font-semibold text-text">{receipt.id}</span>.
             </p>
-            <p className="mt-4 text-lg font-bold text-primary">${receipt.total.toFixed(2)}</p>
+            <p className="mt-4 text-lg font-bold text-primary">{money(receipt.total)}</p>
             <ul className="mt-4 space-y-1 text-sm text-gray-600">
               {receipt.items.map((item) => (
                 <li key={item.id}>
@@ -114,52 +151,95 @@ export default function Checkout() {
                 </div>
 
                 <h2 className="mt-8 text-xl">Payment</h2>
-                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-                  <div className="md:col-span-2">
-                    <label className="form-label" htmlFor="cardNumber">Card number</label>
+                {methods.length > 1 && (
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {methods.map(([id, method]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPaymentMethod(id)}
+                        className={`rounded-full border px-4 py-2 text-sm font-medium ${
+                          paymentMethod === id
+                            ? 'border-primary bg-primary text-white'
+                            : 'border-gray-200 bg-white text-gray-700'
+                        }`}
+                      >
+                        {method.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {paymentMethod === 'card' && (
+                  <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div className="md:col-span-2">
+                      <label className="form-label" htmlFor="cardNumber">Card number</label>
+                      <input
+                        type="text"
+                        id="cardNumber"
+                        name="cardNumber"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={formData.cardNumber}
+                        onChange={handleChange}
+                        className="input-field"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label" htmlFor="expiryDate">Expiry</label>
+                      <input
+                        type="text"
+                        id="expiryDate"
+                        name="expiryDate"
+                        placeholder="MM/YY"
+                        value={formData.expiryDate}
+                        onChange={handleChange}
+                        className="input-field"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label" htmlFor="cvv">CVV</label>
+                      <input
+                        type="text"
+                        id="cvv"
+                        name="cvv"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={formData.cvv}
+                        onChange={handleChange}
+                        className="input-field"
+                        required
+                      />
+                    </div>
+                  </div>
+                )}
+                {paymentMethod === 'upi' && (
+                  <div className="mt-4">
+                    <label className="form-label" htmlFor="upiId">UPI ID</label>
                     <input
                       type="text"
-                      id="cardNumber"
-                      name="cardNumber"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      value={formData.cardNumber}
-                      onChange={handleChange}
+                      id="upiId"
+                      value={upiId}
+                      onChange={(event) => setUpiId(event.target.value)}
                       className="input-field"
+                      placeholder="name@bank"
                       required
                     />
                   </div>
-                  <div>
-                    <label className="form-label" htmlFor="expiryDate">Expiry</label>
-                    <input
-                      type="text"
-                      id="expiryDate"
-                      name="expiryDate"
-                      placeholder="MM/YY"
-                      value={formData.expiryDate}
-                      onChange={handleChange}
-                      className="input-field"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="form-label" htmlFor="cvv">CVV</label>
-                    <input
-                      type="text"
-                      id="cvv"
-                      name="cvv"
-                      inputMode="numeric"
-                      autoComplete="off"
-                      value={formData.cvv}
-                      onChange={handleChange}
-                      className="input-field"
-                      required
-                    />
-                  </div>
-                </div>
+                )}
+                {paymentMethod === 'cash' && (
+                  <p className="mt-4 text-sm text-gray-600">Pay the driver when the order arrives.</p>
+                )}
 
-                <button type="submit" className="btn-primary mt-8 w-full">
-                  Place order · ${total.toFixed(2)}
+                {formError && (
+                  <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+                    {formError}
+                  </p>
+                )}
+
+                <button type="submit" className="btn-primary mt-8 w-full" disabled={submitting}>
+                  {submitting ? 'Placing order…' : `Place order · ${money(priced.total)}`}
                 </button>
               </form>
 
@@ -172,7 +252,7 @@ export default function Checkout() {
                         {item.quantity} × {item.name}
                       </span>
                       <span className="shrink-0 font-medium">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        {money(item.price * item.quantity)}
                       </span>
                     </li>
                   ))}
@@ -180,19 +260,19 @@ export default function Checkout() {
                 <dl className="mt-4 space-y-2 border-t border-gray-100 pt-4 text-sm">
                   <div className="flex justify-between">
                     <dt className="text-gray-600">Subtotal</dt>
-                    <dd>${subtotal.toFixed(2)}</dd>
+                    <dd>{money(priced.subtotal)}</dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-gray-600">Delivery</dt>
-                    <dd>{delivery === 0 ? 'Free' : `$${delivery.toFixed(2)}`}</dd>
+                    <dd>{priced.delivery === 0 ? 'Free' : money(priced.delivery)}</dd>
                   </div>
                   <div className="flex justify-between">
-                    <dt className="text-gray-600">Tax</dt>
-                    <dd>${tax.toFixed(2)}</dd>
+                    <dt className="text-gray-600">Tax ({formatRate(priced.taxRate)}%)</dt>
+                    <dd>{money(priced.tax)}</dd>
                   </div>
                   <div className="flex justify-between pt-2 text-base font-bold">
                     <dt>Total</dt>
-                    <dd>${total.toFixed(2)}</dd>
+                    <dd>{money(priced.total)}</dd>
                   </div>
                 </dl>
               </aside>

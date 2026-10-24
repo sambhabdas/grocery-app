@@ -17,7 +17,7 @@ export default function ProductCard({ product }) {
     <article className="product-card hover-card h-full">
       <Link href={`/product/${product.id}`} className="product-card-image">
         <ProductImage product={product} />
-        {product.discount > 0 && (
+        {product.discount > 0 && product.originalPrice > product.price && (
           <span className="badge badge-accent absolute right-3 top-3">
             -{product.discount}%
           </span>
@@ -35,20 +35,23 @@ export default function ProductCard({ product }) {
         </p>
         <div className="mt-3 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <span className="product-card-original-price block">
-              ${product.originalPrice.toFixed(2)}
-            </span>
+            {product.originalPrice > product.price && (
+              <span className="product-card-original-price block">
+                ${product.originalPrice.toFixed(2)}
+              </span>
+            )}
             <span className="product-card-price">${product.price.toFixed(2)}</span>
             <span className="ml-1 text-xs font-normal text-gray-500">/ {product.unit}</span>
           </div>
           <button
             type="button"
             onClick={handleAdd}
-            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-white shadow-md transition ${
+            disabled={product.stock < 1}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium text-white shadow-md transition disabled:cursor-not-allowed disabled:bg-gray-300 ${
               added ? 'bg-secondary' : 'bg-primary hover:bg-secondary'
             }`}
           >
-            {added ? 'Added' : 'Add to Cart'}
+            {product.stock < 1 ? 'Sold out' : added ? 'Added' : 'Add to Cart'}
           </button>
         </div>
       </div>

@@ -1,32 +1,42 @@
 const express = require('express');
+const { requireAdmin } = require('../utils/userStore');
+const { createOrder, listOrders, listOrdersByEmail, updateOrderStatus } = require('../utils/store');
+
 const router = express.Router();
 
-// Placeholder for order model
-// const Order = require('../models/Order');
-
-// Get all orders
 router.get('/', (req, res) => {
-  res.json({ message: 'Get all orders' });
+  if (req.query.email) {
+    try {
+      return res.json(listOrdersByEmail(req.query.email));
+    } catch (error) {
+      return res.status(500).json({ message: 'Could not load orders' });
+    }
+  }
+  return requireAdmin(req, res, () => {
+    try {
+      res.json(listOrders());
+    } catch (error) {
+      res.status(500).json({ message: 'Could not load orders' });
+    }
+  });
 });
 
-// Get order by ID
-router.get('/:id', (req, res) => {
-  res.json({ message: `Get order with ID: ${req.params.id}` });
-});
-
-// Create a new order
 router.post('/', (req, res) => {
-  res.json({ message: 'Create a new order', data: req.body });
+  try {
+    const order = createOrder(req.body);
+    res.status(201).json(order);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message || 'Could not place the order' });
+  }
 });
 
-// Update an order
-router.put('/:id', (req, res) => {
-  res.json({ message: `Update order with ID: ${req.params.id}`, data: req.body });
+router.patch('/:id', requireAdmin, (req, res) => {
+  try {
+    const order = updateOrderStatus(req.params.id, req.body.status);
+    res.json(order);
+  } catch (error) {
+    res.status(error.status || 500).json({ message: error.message || 'Could not update the order' });
+  }
 });
 
-// Delete an order
-router.delete('/:id', (req, res) => {
-  res.json({ message: `Delete order with ID: ${req.params.id}` });
-});
-
-module.exports = router; 
+module.exports = router;

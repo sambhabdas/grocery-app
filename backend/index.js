@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const { ensureAdmin } = require('./utils/userStore');
 
 // Load environment variables
 dotenv.config();
@@ -18,10 +19,14 @@ if (process.env.MONGODB_URI) {
     useNewUrlParser: true,
     useUnifiedTopology: true,
   })
-    .then(() => console.log('MongoDB connected'))
+    .then(async () => {
+      console.log('MongoDB connected');
+      await ensureAdmin();
+    })
     .catch(err => console.error('MongoDB connection error:', err));
 } else {
   console.log('MONGODB_URI not set. Accounts are stored locally.');
+  ensureAdmin().catch((err) => console.error('Could not prepare the admin account', err));
 }
 
 // Routes
@@ -35,7 +40,8 @@ app.use('/api/products', require('./routes/products'));
 // User Routes
 app.use('/api/users', require('./routes/users'));
 
-// Order Routes
+// Catalog and checkout, used by the shop and the admin panel
+app.use('/api/catalog', require('./routes/catalog'));
 app.use('/api/orders', require('./routes/orders'));
 
 // Start Server

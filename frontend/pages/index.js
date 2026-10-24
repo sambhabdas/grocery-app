@@ -1,26 +1,20 @@
 import Head from 'next/head';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
-import { getProductById } from '../data/products';
 import ProductCard from '../components/ProductCard';
+import { useStore } from '../context/StoreContext';
 
 export default function Home() {
   const [isVisible, setIsVisible] = useState(false);
+  const { ready, categories, visibleProducts } = useStore();
 
   useEffect(() => {
     setIsVisible(true);
   }, []);
 
-  const weeklyDeals = [1, 2, 7, 3, 8, 4].map((id) => getProductById(id)).filter(Boolean);
-
-  const categories = [
-    { name: 'Fruits', icon: '🍎', color: 'bg-red-50', blurb: 'Snacks, juice, and dessert', href: '/shop?category=fruits', stocked: true },
-    { name: 'Vegetables', icon: '🥬', color: 'bg-green-50', blurb: 'Salads, roasting, and sides', href: '/shop?category=vegetables', stocked: true },
-    { name: 'Dairy', icon: '🥛', color: 'bg-blue-50', blurb: 'Milk, cheese, and yogurt', stocked: false },
-    { name: 'Meat', icon: '🥩', color: 'bg-red-100', blurb: 'Cuts for the week ahead', stocked: false },
-    { name: 'Beverages', icon: '🥤', color: 'bg-purple-50', blurb: 'Juice, tea, and cold drinks', stocked: false },
-    { name: 'Snacks', icon: '🍿', color: 'bg-yellow-50', blurb: 'Quick bites between meals', stocked: false }
-  ];
+  const featured = visibleProducts.filter((product) => product.featured);
+  const weeklyDeals = (featured.length ? featured : visibleProducts.filter((product) => product.discount > 0)).slice(0, 6);
+  const openAisles = categories.filter((category) => category.active).slice(0, 2);
 
   return (
     <div className="min-h-screen bg-gray-50 pt-16">
@@ -52,18 +46,15 @@ export default function Home() {
                 >
                   Shop Now
                 </Link>
-                <Link 
-                  href="/shop?category=fruits"
-                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow text-sm px-4 py-1.5"
-                >
-                  View Fruits
-                </Link>
-                <Link 
-                  href="/shop?category=vegetables"
-                  className="btn-outline border-white text-white hover:bg-white hover:text-primary glow text-sm px-4 py-1.5"
-                >
-                  View Vegetables
-                </Link>
+                {openAisles.map((category) => (
+                  <Link
+                    key={category.id}
+                    href={`/shop?category=${category.id}`}
+                    className="btn-outline border-white text-white hover:bg-white hover:text-primary glow text-sm px-4 py-1.5"
+                  >
+                    View {category.name}
+                  </Link>
+                ))}
               </div>
             </div>
           </div>
@@ -75,24 +66,24 @@ export default function Home() {
             <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">Browse the market</p>
             <h2 className="text-2xl md:text-3xl font-bold gradient-text">Shop by Category</h2>
             <p className="mt-3 text-sm md:text-base text-gray-600">
-              Fruits and vegetables are ready to order. Other aisles stay marked until they are stocked.
+              Open aisles are ready to order. Closed ones stay marked until they are stocked.
             </p>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-            {categories.map((category, index) => {
+            {(ready ? categories : []).map((category, index) => {
               const cardClass = `${category.color} relative rounded-xl px-3.5 py-3 pt-6 text-center group border shadow-sm animate-fadeIn ${
-                category.stocked
+                category.active
                   ? 'border-primary/15 transition-[transform,box-shadow,border-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:shadow-md hover:border-primary/35'
                   : 'border-dashed border-primary/25'
               }`;
               const inner = (
                 <>
                   <span className={`absolute top-1.5 right-1.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                    category.stocked ? 'bg-primary text-white' : 'bg-white/90 text-primary/70'
+                    category.active ? 'bg-primary text-white' : 'bg-white/90 text-primary/70'
                   }`}>
-                    {category.stocked ? 'In stock' : 'Soon'}
+                    {category.active ? 'In stock' : 'Soon'}
                   </span>
-                  <div className={`text-[1.7rem] leading-none mb-1.5 transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${category.stocked ? 'group-hover:scale-105' : ''}`}>
+                  <div className={`text-[1.7rem] leading-none mb-1.5 transform transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${category.active ? 'group-hover:scale-105' : ''}`}>
                     {category.icon}
                   </div>
                   <h3 className="text-sm font-semibold text-text transition-colors duration-500 ease-out group-hover:text-primary">
@@ -102,7 +93,7 @@ export default function Home() {
                 </>
               );
 
-              if (!category.stocked) {
+              if (!category.active) {
                 return (
                   <div
                     key={category.name}
@@ -118,7 +109,7 @@ export default function Home() {
               return (
                 <Link
                   key={category.name}
-                  href={category.href}
+                  href={`/shop?category=${category.id}`}
                   className={cardClass}
                   style={{ animationDelay: `${index * 100}ms` }}
                 >

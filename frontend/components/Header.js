@@ -223,6 +223,22 @@ export default function Header() {
               </Link>
             </>
           )}
+          {session && (
+            <Link
+              href="/account"
+              className="block py-2 text-sm font-medium text-gray-600 hover:text-primary"
+            >
+              Account
+            </Link>
+          )}
+          {session?.user?.role === 'admin' && (
+            <Link
+              href="/admin"
+              className="block py-2 text-sm font-medium text-gray-600 hover:text-primary"
+            >
+              Admin
+            </Link>
+          )}
           <Link 
             href="/cart"
             className="block py-2 text-sm font-medium text-gray-600 hover:text-primary"

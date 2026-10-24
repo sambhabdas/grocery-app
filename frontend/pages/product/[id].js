@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Link from 'next/link';
-import { getProductById, getRelatedProducts } from '../../data/products';
 import { useCart } from '../../context/CartContext';
+import { useStore } from '../../context/StoreContext';
 import ProductImage from '../../components/ProductImage';
 import ProductCard from '../../components/ProductCard';
 import QuantityStepper from '../../components/QuantityStepper';
@@ -12,15 +12,18 @@ export default function ProductDetail() {
   const router = useRouter();
   const { id } = router.query;
   const { addToCart, cart } = useCart();
+  const { ready, getVisibleProduct, getRelatedProducts, categories } = useStore();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
 
-  const product = router.isReady ? getProductById(id) : null;
+  const product = router.isReady && ready ? getVisibleProduct(id) : null;
   const inCart = product ? cart.find((item) => item.id === product.id) : null;
   const related = product ? getRelatedProducts(product) : [];
+  const categoryName = categories.find((item) => item.id === product?.category)?.name || product?.category;
+  const onSale = product && product.originalPrice > product.price;
 
   const handleAddToCart = () => {
-    if (!product) return;
+    if (!product || product.stock < 1) return;
     addToCart(product, quantity);
     setAdded(true);
     window.setTimeout(() => setAdded(false), 1600);
@@ -34,7 +37,7 @@ export default function ProductDetail() {
       </Head>
 
       <main className="container mx-auto px-4 py-8">
-        {!router.isReady ? (
+        {!router.isReady || !ready ? (
           <div className="flex justify-center py-24">
             <div className="spinner" />
           </div>
@@ -54,8 +57,8 @@ export default function ProductDetail() {
             <nav className="mb-6 text-sm text-gray-500">
               <Link href="/shop" className="hover:text-primary">Shop</Link>
               <span className="mx-2">/</span>
-              <Link href={`/shop?category=${product.category}`} className="capitalize hover:text-primary">
-                {product.category}
+              <Link href={`/shop?category=${product.category}`} className="hover:text-primary">
+                {categoryName}
               </Link>
               <span className="mx-2">/</span>
               <span className="text-text">{product.name}</span>
@@ -75,21 +78,25 @@ export default function ProductDetail() {
 
               <div className="card p-6 md:p-8">
                 <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                  {product.category}
+                  {categoryName}
                 </p>
                 <h1 className="mt-2 text-3xl md:text-4xl">{product.name}</h1>
                 <p className="mt-4 text-gray-600">{product.description}</p>
 
                 <div className="mt-6 flex flex-wrap items-end gap-3">
                   <span className="text-3xl font-bold text-primary">${product.price.toFixed(2)}</span>
-                  <span className="pb-1 text-lg text-gray-400 line-through">
-                    ${product.originalPrice.toFixed(2)}
-                  </span>
+                  {onSale && (
+                    <span className="pb-1 text-lg text-gray-400 line-through">
+                      ${product.originalPrice.toFixed(2)}
+                    </span>
+                  )}
                   <span className="pb-1 text-sm text-gray-500">per {product.unit}</span>
                 </div>
-                <p className="mt-2 text-sm font-medium text-accent">
-                  You save ${(product.originalPrice - product.price).toFixed(2)}
-                </p>
+                {onSale && (
+                  <p className="mt-2 text-sm font-medium text-accent">
+                    You save ${(product.originalPrice - product.price).toFixed(2)}
+                  </p>
+                )}
 
                 <dl className="mt-6 grid grid-cols-3 gap-3 text-sm">
                   <div className="rounded-lg bg-background px-3 py-3">
@@ -107,9 +114,9 @@ export default function ProductDetail() {
                 </dl>
 
                 <div className="mt-6 flex flex-wrap items-center gap-4">
-                  <QuantityStepper value={quantity} onChange={setQuantity} max={product.stock} />
-                  <button type="button" onClick={handleAddToCart} className="btn-primary">
-                    {added ? 'Added to cart' : 'Add to Cart'}
+                  <QuantityStepper value={quantity} onChange={setQuantity} max={Math.max(product.stock, 1)} />
+                  <button type="button" onClick={handleAddToCart} className="btn-primary" disabled={product.stock < 1}>
+                    {product.stock < 1 ? 'Sold out' : added ? 'Added to cart' : 'Add to Cart'}
                   </button>
                   <Link href="/cart" className="text-sm font-semibold text-primary hover:text-secondary">
                     View cart
@@ -126,7 +133,7 @@ export default function ProductDetail() {
 
             {related.length > 0 && (
               <section className="mt-14">
-                <h2 className="gradient-text mb-6 text-2xl">More {product.category}</h2>
+                <h2 className="gradient-text mb-6 text-2xl">More {categoryName}</h2>
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                   {related.map((item) => (
                     <ProductCard key={item.id} product={item} />

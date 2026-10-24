@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { signOut, useSession } from 'next-auth/react';
 import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
 import ProductImage from '../components/ProductImage';
-import { getProductById } from '../data/products';
+import { formatWhen } from '../lib/catalog';
+import { fetchOrdersByEmail } from '../lib/storeApi';
 
 const ORDERS = [
   {
@@ -32,24 +34,31 @@ const ORDERS = [
 const STATUS_STYLES = {
   delivered: 'bg-primary/10 text-primary',
   processing: 'bg-amber-100 text-amber-800',
+  pending: 'bg-gray-100 text-gray-700',
+  shipped: 'bg-blue-100 text-blue-800',
+  cancelled: 'bg-red-50 text-red-700',
 };
 
 function money(amount) {
   return `$${Number(amount).toFixed(2)}`;
 }
 
-function formatDate(isoDate) {
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+function unitSuffix(unit) {
+  if (!unit || unit === 'each') return '';
+  return ` · per ${unit}`;
 }
 
-function orderLines(order) {
-  return order.items
+function orderLines(order, lookup) {
+  if (Array.isArray(order.items) && order.items.some((item) => item?.name)) {
+    return order.items.map((item) => ({
+      product: item,
+      quantity: item.quantity,
+      lineTotal: Number(item.price) * item.quantity,
+    }));
+  }
+  return (order.items || [])
     .map((line) => {
-      const product = getProductById(line.productId);
+      const product = lookup(line.productId);
       if (!product) return null;
       return {
         product,
@@ -60,24 +69,51 @@ function orderLines(order) {
     .filter(Boolean);
 }
 
-function orderTotal(order) {
-  return orderLines(order).reduce((sum, line) => sum + line.lineTotal, 0);
+function orderTotal(order, lookup) {
+  if (order.items?.some((item) => item?.name) && Number.isFinite(Number(order.total))) {
+    return Number(order.total);
+  }
+  return orderLines(order, lookup).reduce((sum, line) => sum + line.lineTotal, 0);
 }
 
 export default function Account() {
   const { data: session, status } = useSession();
   const { addToCart } = useCart();
+  const { ready: storeReady, getVisibleProduct } = useStore();
   const [savedIds, setSavedIds] = useState([1, 7]);
   const [reorderedId, setReorderedId] = useState(null);
+  const [remoteOrders, setRemoteOrders] = useState(null);
 
-  const savedItems = savedIds.map((id) => getProductById(id)).filter(Boolean);
-  const spent = ORDERS.reduce((sum, order) => sum + orderTotal(order), 0);
+  useEffect(() => {
+    if (!session?.user?.email) {
+      setRemoteOrders(null);
+      return undefined;
+    }
+    let cancelled = false;
+    fetchOrdersByEmail(session.user.email)
+      .then((data) => {
+        if (!cancelled) setRemoteOrders(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) setRemoteOrders([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.email]);
+
+  const lookup = (id) => (storeReady ? getVisibleProduct(id) : null);
+  const history = session?.user?.email ? remoteOrders : ORDERS;
+  const historyReady = session?.user?.email ? remoteOrders !== null : storeReady;
+  const historyOrders = history || [];
+  const savedItems = storeReady ? savedIds.map((id) => getVisibleProduct(id)).filter(Boolean) : [];
+  const spent = historyReady ? historyOrders.reduce((sum, order) => sum + orderTotal(order, lookup), 0) : 0;
   const displayName = session?.user?.name || 'Account';
   const displayEmail = session?.user?.email || '';
   const initial = (session?.user?.name || session?.user?.email || 'A').trim().charAt(0).toUpperCase();
 
   const reorder = (order) => {
-    orderLines(order).forEach((line) => addToCart(line.product, line.quantity));
+    orderLines(order, lookup).forEach((line) => addToCart(line.product, line.quantity));
     setReorderedId(order.id);
   };
 
@@ -95,7 +131,13 @@ export default function Account() {
         </div>
 
         {status === 'loading' ? (
-          <div className="card mb-6 h-24 animate-pulse" />
+          <section className="card mb-6 flex items-center gap-4 p-5" aria-hidden="true">
+            <div className="h-14 w-14 shrink-0 animate-pulse rounded-full bg-gray-100" />
+            <div className="space-y-2">
+              <div className="h-4 w-32 animate-pulse rounded bg-gray-100" />
+              <div className="h-3 w-48 animate-pulse rounded bg-gray-100" />
+            </div>
+          </section>
         ) : session ? (
           <section className="card mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
@@ -136,13 +178,13 @@ export default function Account() {
 
         <div className="mb-6 grid grid-cols-3 gap-3">
           {[
-            ['Orders', String(ORDERS.length)],
+            ['Orders', historyReady ? String(historyOrders.length) : '…'],
             ['Spent', money(spent)],
             ['Saved', String(savedItems.length)],
           ].map(([label, value]) => (
-            <div key={label} className="card px-4 py-3">
+            <div key={label} className="card px-3 py-3 sm:px-4">
               <p className="text-xs font-medium uppercase tracking-wide text-gray-500">{label}</p>
-              <p className="mt-1 text-xl font-bold text-primary sm:text-2xl">{value}</p>
+              <p className="mt-1 text-lg font-bold text-primary sm:text-2xl">{value}</p>
             </div>
           ))}
         </div>
@@ -152,11 +194,15 @@ export default function Account() {
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-xl">Order history</h2>
               <p className="text-sm text-gray-500">
-                {ORDERS.length} {ORDERS.length === 1 ? 'order' : 'orders'}
+                {historyReady ? `${historyOrders.length} ${historyOrders.length === 1 ? 'order' : 'orders'}` : 'Loading'}
               </p>
             </div>
 
-            {ORDERS.length === 0 ? (
+            {!historyReady ? (
+              <div className="flex justify-center py-16">
+                <div className="spinner" />
+              </div>
+            ) : historyOrders.length === 0 ? (
               <div className="card px-6 py-14 text-center">
                 <h3 className="text-lg">No orders yet</h3>
                 <p className="mt-2 text-sm text-gray-600">Your past deliveries will show up here.</p>
@@ -165,15 +211,15 @@ export default function Account() {
                 </Link>
               </div>
             ) : (
-              ORDERS.map((order) => {
-                const lines = orderLines(order);
+              historyOrders.map((order) => {
+                const lines = orderLines(order, lookup);
                 const total = lines.reduce((sum, line) => sum + line.lineTotal, 0);
                 return (
                   <article key={order.id} className="card p-5">
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold">Order {order.id}</p>
-                        <p className="mt-0.5 text-sm text-gray-500">{formatDate(order.date)}</p>
+                        <p className="mt-0.5 text-sm text-gray-500">{formatWhen(order.createdAt || order.date)}</p>
                       </div>
                       <span
                         className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
@@ -202,7 +248,7 @@ export default function Account() {
                             </Link>
                             <p className="text-xs text-gray-500">
                               {line.quantity} × {money(line.product.price)}
-                              {line.product.unit ? ` · per ${line.product.unit}` : ''}
+                              {unitSuffix(line.product.unit)}
                             </p>
                           </div>
                           <p className="shrink-0 text-sm font-semibold">{money(line.lineTotal)}</p>
@@ -225,7 +271,7 @@ export default function Account() {
                           onClick={() => reorder(order)}
                           className="btn-primary px-4 py-2 text-sm"
                         >
-                          {reorderedId === order.id ? 'Added again' : 'Reorder'}
+                          Reorder
                         </button>
                       </div>
                     </div>
